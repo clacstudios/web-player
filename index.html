@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>CLAC Web Player</title>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #161622;
+      --primary: #7c3aed;
+      --primary-light: #a78bfa;
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --border: #2a2a3a;
+      --success: #22c55e;
+      --error: #ef4444;
+    }
+    
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+    
+    .container {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    
+    .player {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 24px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    
+    .header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    
+    .header p {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+    
+    .drop-zone {
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: rgba(124, 58, 237, 0.03);
+      margin-bottom: 24px;
+    }
+    
+    .drop-zone:hover {
+      border-color: var(--primary);
+      background: rgba(124, 58, 237, 0.08);
+    }
+    
+    .drop-zone.dragover {
+      border-color: var(--primary);
+      background: rgba(124, 58, 237, 0.15);
+      transform: scale(1.02);
+    }
+    
+    .drop-icon {
+      font-size: 3rem;
+      margin-bottom: 12px;
+      opacity: 0.8;
+    }
+    
+    .drop-text {
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    
+    .drop-hint {
+      color: var(--text-dim);
+      font-size: 0.85rem;
+    }
+    
+    .file-info {
+      background: rgba(124, 58, 237, 0.1);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 24px;
+      display: none;
+    }
+    
+    .file-info.show {
+      display: block;
+    }
+    
+    .file-name {
+      font-weight: 600;
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+    
+    .file-meta {
+      color: var(--text-dim);
+      font-size: 0.85rem;
+    }
+    
+    .visualizer {
+      height: 60px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 0;
+      margin-bottom: 24px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 12px;
+    }
+    
+    .viz-bar {
+      width: 4px;
+      background: linear-gradient(to top, var(--primary), var(--primary-light));
+      border-radius: 2px;
+      transition: height 0.05s ease;
+      min-height: 2px;
+    }
+    
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    
+    .play-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: none;
+      background: var(--primary);
+      color: white;
+      font-size: 1.3rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    
+    .play-btn:hover {
+      background: var(--primary-light);
+      transform: scale(1.05);
+    }
+    
+    .play-btn:active {
+      transform: scale(0.98);
+    }
+    
+    .play-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    .progress {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    
+    .time {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+    
+    .progress-bar {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      flex: 1;
+    }
+    
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 3px;
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+    
+    .volume {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding: 0 4px;
+    }
+    
+    .vol-icon {
+      color: var(--text-dim);
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    
+    .vol-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 5px;
+      background: var(--border);
+      border-radius: 3px;
+      outline: none;
+    }
+    
+    .vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    
+    .vol-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    
+    .vol-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      border: none;
+    }
+    
+    .status {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      min-height: 1.2em;
+      margin-bottom: 16px;
+    }
+    
+    .status.error { color: var(--error); }
+    .status.success { color: var(--success); }
+    
+    .mode-toggle {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    
+    .mode-btn {
+      flex: 1;
+      padding: 10px;
+      background: var(--border);
+      border: 2px solid transparent;
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .mode-btn:hover {
+      background: rgba(124, 58, 237, 0.2);
+    }
+    
+    .mode-btn.active {
+      background: rgba(124, 58, 237, 0.2);
+      border-color: var(--primary);
+      color: var(--primary-light);
+    }
+    
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .action-btn {
+      flex: 1;
+      padding: 12px;
+      background: var(--border);
+      border: none;
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .action-btn:hover {
+      background: rgba(124, 58, 237, 0.2);
+    }
+    
+    .action-btn:active {
+      transform: scale(0.98);
+    }
+    
+    .note {
+      margin-top: 20px;
+      padding: 14px;
+      background: rgba(34, 197, 94, 0.08);
+      border: 1px solid rgba(34, 197, 94, 0.2);
+      border-radius: 10px;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+    
+    .note a {
+      color: var(--primary-light);
+      text-decoration: none;
+    }
+    
+    .note a:hover {
+      text-decoration: underline;
+    }
+    
+    @media (max-width: 480px) {
+      .container { padding: 12px; }
+      .player { padding: 24px 20px; border-radius: 16px; }
+      .header h1 { font-size: 1.5rem; }
+      .drop-zone { padding: 32px 16px; }
+      .drop-icon { font-size: 2.5rem; }
+      .controls { gap: 12px; }
+      .play-btn { width: 52px; height: 52px; font-size: 1.2rem; }
+      .visualizer { height: 50px; }
+      .mode-toggle { flex-direction: column; }
+      .actions { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="player">
+      <div class="header">
+        <h1>🎧 CLAC Player</h1>
+        <p>Decode & play .clac files directly in your browser</p>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-icon">⬇️</div>
+        <div class="drop-text">Drop a file or click to browse</div>
+        <div class="drop-hint">.clac, .wav, .mp3, .ogg</div>
+        <input type="file" id="fileInput" accept=".clac,.wav,.mp3,.ogg" style="display:none"/>
+      </div>
+
+      <div class="status" id="status"></div>
+
+      <div class="file-info" id="fileInfo">
+        <div class="file-name" id="fileName"></div>
+        <div class="file-meta" id="fileMeta"></div>
+      </div>
+
+      <div class="visualizer" id="visualizer"></div>
+
+      <div class="controls">
+        <button class="play-btn" id="playBtn" disabled>▶</button>
+        <div class="progress">
+          <div class="time">
+            <span id="currentTime">0:00</span>
+            <span id="duration">0:00</span>
+          </div>
+          <div class="progress-bar" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="volume">
+        <span class="vol-icon">🔊</span>
+        <input type="range" class="vol-slider" id="volumeSlider" min="0" max="1" step="0.01" value="1"/>
+      </div>
+
+      <div class="mode-toggle">
+        <button class="mode-btn" id="monoBtn">Mono</button>
+        <button class="mode-btn active" id="stereoBtn">Stereo</button>
+      </div>
+
+      <div class="actions">
+        <button class="action-btn" id="downloadBtn">💾 Download WAV</button>
+      </div>
+
+      <div class="note">
+        💡 CLAC is a lossless audio codec. Files decode instantly in-browser.
+        <br/>Source: <a href="https://github.com/clacstudios/clac" target="_blank">github.com/clacstudios/clac</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Prevent browser's default drag behavior GLOBALLY
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+      document.body.addEventListener(eventName, e => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, false);
+    });
+
+    // BitReader
+    class BitReader {
+      constructor(data) {
+        this.data = data;
+        this.bytePos = 0;
+        this.bitPos = 0;
+      }
+      
+      readBits(n) {
+        let result = 0;
+        for (let i = 0; i < n; i++) {
+          if (this.bytePos >= this.data.length) return null;
+          const bit = (this.data[this.bytePos] >> (7 - this.bitPos)) & 1;
+          result = (result << 1) | bit;
+          this.bitPos++;
+          if (this.bitPos === 8) {
+            this.bitPos = 0;
+            this.bytePos++;
+          }
+        }
+        return result;
+      }
+      
+      readUnary() {
+        let count = 0;
+        while (true) {
+          const bit = this.readBits(1);
+          if (bit === null || bit === 0) return count;
+          count++;
+        }
+      }
+    }
+
+    // CLAC Decoder
+    const CLAC = {
+      decode(arrayBuffer, mode = 'stereo') {
+        const t0 = performance.now();
+        const data = new Uint8Array(arrayBuffer);
+        
+        const magic = String.fromCharCode(...data.slice(0, 4));
+        if (magic !== 'CLAC') throw new Error('Invalid CLAC file');
+        
+        const view = new DataView(arrayBuffer);
+        const sampleRate = view.getUint32(4, true);
+        const channels = view.getUint16(8, true);
+        
+        const low = view.getUint32(12, true);
+        const high = view.getUint32(16, true);
+        const totalSamples = low + (high * 0x100000000);
+        
+        const bitData = data.slice(20);
+        const reader = new BitReader(bitData);
+        const samples = new Int16Array(totalSamples);
+        
+        let last = 0, decoded = 0;
+        while (decoded < totalSamples) {
+          const k = reader.readBits(4);
+          if (k === null) break;
+          
+          const blockSize = reader.readBits(16);
+          if (blockSize === null) break;
+          
+          for (let i = 0; i < blockSize && decoded < totalSamples; i++) {
+            const q = reader.readUnary();
+            const r = k > 0 ? (reader.readBits(k) || 0) : 0;
+            const ures = (q << k) | r;
+            const res = (ures >>> 1) ^ (-(ures & 1));
+            last = last + res;
+            samples[decoded++] = last < -32768 ? -32768 : (last > 32767 ? 32767 : last);
+          }
+        }
+        
+        const t1 = performance.now();
+        
+        // Use file's channel count by default, override with mode if needed
+        const outChannels = channels; // Always use the header's channel count
+        const numFrames = Math.floor(totalSamples / channels);
+        
+        return {
+          wav: this.buildWav(samples, sampleRate, outChannels),
+          info: {
+            sampleRate,
+            channels,
+            totalSamples,
+            decoded,
+            duration: (numFrames / sampleRate).toFixed(3),
+            decodeTime: (t1 - t0).toFixed(2)
+          }
+        };
+      },
+      
+      buildWav(samples, sampleRate, outChannels) {
+        const numFrames = Math.floor(samples.length / outChannels);
+        const dataSize = numFrames * outChannels * 2;
+        const fileSize = 36 + dataSize;
+        
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+        
+        let off = 0;
+        const writeStr = s => { for (const c of s) view.setUint8(off++, c.charCodeAt(0)); };
+        const write32 = v => { view.setUint32(off, v, true); off += 4; };
+        const write16 = v => { view.setUint16(off, v, true); off += 2; };
+        
+        writeStr('RIFF'); write32(fileSize); writeStr('WAVE');
+        writeStr('fmt '); write32(16); write16(1); write16(outChannels);
+        write32(sampleRate); write32(sampleRate * outChannels * 2);
+        write16(outChannels * 2); write16(16);
+        writeStr('data'); write32(dataSize);
+        
+        // Write samples interleaved (L-R-L-R for stereo)
+        for (let frame = 0; frame < numFrames; frame++) {
+          for (let ch = 0; ch < outChannels; ch++) {
+            const idx = frame * outChannels + ch;
+            if (idx < samples.length) {
+              view.setInt16(off, samples[idx], true);
+              off += 2;
+            }
+          }
+        }
+        
+        return buffer;
+      }
+    };
+
+    // UI Controller
+    const $ = id => document.getElementById(id);
+    
+    const elements = {
+      fileInput: $('fileInput'),
+      dropZone: $('dropZone'),
+      playBtn: $('playBtn'),
+      progressBar: $('progressBar'),
+      progressFill: $('progressFill'),
+      currentTime: $('currentTime'),
+      duration: $('duration'),
+      volumeSlider: $('volumeSlider'),
+      fileInfo: $('fileInfo'),
+      fileName: $('fileName'),
+      fileMeta: $('fileMeta'),
+      status: $('status'),
+      visualizer: $('visualizer'),
+      monoBtn: $('monoBtn'),
+      stereoBtn: $('stereoBtn'),
+      downloadBtn: $('downloadBtn')
+    };
+
+    for (let i = 0; i < 30; i++) {
+      const bar = document.createElement('div');
+      bar.className = 'viz-bar';
+      elements.visualizer.appendChild(bar);
+    }
+    const vizBars = elements.visualizer.querySelectorAll('.viz-bar');
+
+    let audio = new Audio();
+    let audioCtx, analyser, source, dataArray, animationId;
+    let isPlaying = false;
+    let decodedWavUrl = null;
+    let lastResult = null;
+
+    const fmt = seconds => {
+      if (isNaN(seconds) || !isFinite(seconds)) return '0:00';
+      const m = Math.floor(seconds / 60);
+      const s = Math.floor(seconds % 60);
+      return `${m}:${s.toString().padStart(2, '0')}`;
+    };
+
+    const setStatus = (msg, type = '') => {
+      elements.status.textContent = msg;
+      elements.status.className = 'status ' + type;
+    };
+
+    const setupVisualizer = () => {
+      if (audioCtx) return;
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        source = audioCtx.createMediaElementSource(audio);
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+      } catch (e) { console.log('Visualizer not supported'); }
+    };
+
+    const animateVisualizer = () => {
+      if (!analyser || !isPlaying) {
+        vizBars.forEach(bar => bar.style.height = '2px');
+        return;
+      }
+      
+      analyser.getByteFrequencyData(dataArray);
+      const step = Math.floor(dataArray.length / vizBars.length);
+      
+      vizBars.forEach((bar, i) => {
+        const value = dataArray[i * step];
+        const height = Math.max(2, (value / 255) * 50);
+        bar.style.height = `${height}px`;
+      });
+      
+      animationId = requestAnimationFrame(animateVisualizer);
+    };
+
+    const playCurrent = () => {
+      if (!lastResult) return;
+      if (decodedWavUrl) URL.revokeObjectURL(decodedWavUrl);
+      decodedWavUrl = URL.createObjectURL(new Blob([lastResult.wav], { type: 'audio/wav' }));
+      audio.src = decodedWavUrl;
+      audio.load();
+      setupVisualizer();
+      elements.playBtn.disabled = false;
+      setStatus('Ready ✓', 'success');
+    };
+
+    const loadAudio = async (file, isClac = false) => {
+      setStatus(isClac ? 'Decoding...' : 'Loading...', 'loading');
+      
+      try {
+        if (isClac) {
+          const ab = await file.arrayBuffer();
+          lastResult = CLAC.decode(ab);
+          
+          elements.fileName.textContent = file.name;
+          elements.fileMeta.textContent = `${lastResult.info.sampleRate}Hz • ${lastResult.info.channels}ch • ${fmt(lastResult.info.duration)}`;
+          elements.fileInfo.classList.add('show');
+          
+          // Auto-select mode button based on channels
+          if (lastResult.info.channels === 1) {
+            elements.monoBtn.classList.add('active');
+            elements.stereoBtn.classList.remove('active');
+          } else {
+            elements.stereoBtn.classList.add('active');
+            elements.monoBtn.classList.remove('active');
+          }
+          
+          playCurrent();
+        } else {
+          if (decodedWavUrl) URL.revokeObjectURL(decodedWavUrl);
+          audio.src = URL.createObjectURL(file);
+          audio.load();
+          elements.fileName.textContent = file.name;
+          elements.fileMeta.textContent = 'Loading...';
+          elements.fileInfo.classList.add('show');
+          setupVisualizer();
+          elements.playBtn.disabled = false;
+          setStatus('Ready ✓', 'success');
+        }
+      } catch (e) {
+        console.error(e);
+        setStatus('Error: ' + e.message, 'error');
+        elements.fileInfo.classList.remove('show');
+        elements.playBtn.disabled = true;
+      }
+    };
+
+    const handleFile = async (file) => {
+      if (!file) return;
+      
+      elements.fileInfo.classList.remove('show');
+      elements.playBtn.disabled = true;
+      elements.playBtn.textContent = '▶';
+      isPlaying = false;
+      if (decodedWavUrl) URL.revokeObjectURL(decodedWavUrl);
+      
+      if (file.name.endsWith('.clac')) {
+        await loadAudio(file, true);
+      } else if (file.type.startsWith('audio/') || file.name.match(/\.(wav|mp3|ogg)$/i)) {
+        await loadAudio(file, false);
+      } else {
+        setStatus('Unsupported format', 'error');
+      }
+    };
+
+    // Drop zone events
+    elements.dropZone.addEventListener('click', () => {
+      elements.fileInput.click();
+    });
+
+    elements.dropZone.addEventListener('dragenter', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      elements.dropZone.classList.add('dragover');
+    });
+
+    elements.dropZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+
+    elements.dropZone.addEventListener('dragleave', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      elements.dropZone.classList.remove('dragover');
+    });
+
+    elements.dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      elements.dropZone.classList.remove('dragover');
+      
+      const file = e.dataTransfer.files[0];
+      handleFile(file);
+    });
+
+    elements.fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      handleFile(file);
+      e.target.value = '';
+    });
+
+    elements.playBtn.addEventListener('click', async () => {
+      if (!audio.src) return;
+      
+      if (audioCtx && audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+      
+      if (isPlaying) {
+        audio.pause();
+        elements.playBtn.textContent = '▶';
+        isPlaying = false;
+      } else {
+        await audio.play();
+        elements.playBtn.textContent = '⏸';
+        isPlaying = true;
+        animateVisualizer();
+      }
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      if (audio.duration && isFinite(audio.duration)) {
+        elements.duration.textContent = fmt(audio.duration);
+      }
+      elements.playBtn.disabled = false;
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (audio.currentTime && isFinite(audio.currentTime)) {
+        elements.currentTime.textContent = fmt(audio.currentTime);
+      }
+      const percent = audio.duration && isFinite(audio.duration)
+        ? (audio.currentTime / audio.duration) * 100
+        : 0;
+      elements.progressFill.style.width = `${percent}%`;
+    });
+
+    audio.addEventListener('ended', () => {
+      elements.playBtn.textContent = '▶';
+      isPlaying = false;
+      elements.progressFill.style.width = '0%';
+      elements.currentTime.textContent = '0:00';
+    });
+
+    elements.progressBar.addEventListener('click', e => {
+      if (!audio.duration || !isFinite(audio.duration)) return;
+      const rect = elements.progressBar.getBoundingClientRect();
+      const percent = (e.clientX - rect.left) / rect.width;
+      audio.currentTime = percent * audio.duration;
+    });
+
+    elements.volumeSlider.addEventListener('input', e => {
+      audio.volume = e.target.value;
+    });
+
+    elements.monoBtn.addEventListener('click', () => {
+      elements.monoBtn.classList.add('active');
+      elements.stereoBtn.classList.remove('active');
+      if (lastResult) playCurrent();
+    });
+
+    elements.stereoBtn.addEventListener('click', () => {
+      elements.stereoBtn.classList.add('active');
+      elements.monoBtn.classList.remove('active');
+      if (lastResult) playCurrent();
+    });
+
+    elements.downloadBtn.addEventListener('click', () => {
+      if (!lastResult) return;
+      const blob = new Blob([lastResult.wav], { type: 'audio/wav' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = elements.fileName.textContent.replace('.clac', '.wav');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space' && audio.src && !e.target.matches('input')) {
+        e.preventDefault();
+        elements.playBtn.click();
+      }
+    });
+
+    audio.volume = 1;
+    setStatus('');
+  </script>
+</body>
+</html>
